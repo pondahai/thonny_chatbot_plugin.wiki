@@ -1,187 +1,162 @@
-### Thonny 外掛開發實戰：從零打造 AI 聊天助理 (以 AIChatView 為例)
+# 住在Thonny裡面的程式設計小幫手
 
-**前言：為什麼要開發 Thonny 外掛？**
+## 使用gemini-2.5-pro
+## vibe coding過程(第一次)
+1. 一開始僅僅只是跟AI說 需要一個thonny外掛 內容是AI對話程式 
 
-*   Thonny 的優點：簡潔、適合初學者、開源。
-*   外掛的價值：客製化功能、整合外部工具、提升開發效率。
-*   本教學目標：透過實作一個 AI 聊天外掛，掌握 Thonny 外掛開發的核心技能。
-*   範例專案概觀：介紹 `AIChatView` 的主要功能，讓學習者有個初步印象。
+```
+我們來創建一個thonny的外掛程式 功能是AI聊天介面 其中必須要能由使用者在介面上設定API網址 API金鑰 模型選擇下拉選單(內容來自AI API的/v1/models取得清單) 使用 /v1/chat/completion端點進行對話 使用流式回應接收 對話歷史可編輯 對話內容使用marked 修飾內容 CODE區塊可以被複製 對話內容可以被複製makrdown或是TXT
+匯入的檔案 是目前測試可用的外掛程式 會在view選單中新增一個選項 並且顯示/關閉一個View
+請參考這個可運作的架構程式碼 去生成本次的程式
+```
+2. 有先去thonny github找外掛範例 然後確認會動之後 再把程式碼連同提示詞 一起給他生成
+3. 但是一直都沒有動作發生(選單沒有選項
+4. 後來反覆確認 資料夾名稱 檔案名稱 確認是資料夾名稱必須是thonnycontrib
+5. 然後是觀察 frontend.log(因為github上面說外掛屬於frontend 發現requests庫沒有安裝
+6. 原來外掛屬於獨立的環境 必須在tools -> Manage Plugins中另外安裝庫
+7. 然後就是幾個細微的錯誤 排除後就通了
 
-**第一部分：打好基礎 - 環境設定與專案結構**
+## 後來要第二次時就翻車了
+想說就依樣畫葫蘆 結果就翻車了
+gemini第二次無法產生正確的程式碼
+卡在thonny ui的定位方式是"東南西北"不是"上下左右"
 
-1.  **開發環境準備:**
-    *   安裝最新版 Thonny IDE。
-    *   Python 環境 (Thonny 通常自帶，或使用系統安裝的)。
-    *   必要的函式庫 (`requests` - 範例專案需要)。說明如何安裝 (透過 Thonny 的套件管理器或 pip)。
-2.  **Thonny 外掛的基本結構:**
-    *   **資料夾結構:** 解釋為什麼建議將程式碼放在 `thonnycontrib` 子目錄下 (例如 `thonnycontrib/AIChatView/`)。
-    *   **`__init__.py`:** 說明這個空檔案的作用 (標識為 Python 套件)。
-    *   **`pyproject.toml` (或 `setup.py`):**
-        *   用途：打包、發布、定義依賴項和元數據。
-        *   **範例解析 (`pyproject.toml`)**:
-            *   `[project]` 區段：名稱 (`name`)、版本 (`version`)、作者 (`authors`)、描述 (`description`)、依賴 (`dependencies` - 如 `requests`)、關鍵字 (`keywords`)、分類器 (`classifiers`)。特別強調 `Environment :: Plugins`。
-            *   `[project.entry-points."thonny"]`: **核心概念** - 解釋這是 Thonny 發現外掛的主要方式。`thonny_chatbot_plugin = "thonnycontrib.AIChatView:load_plugin"` 的意義 (外掛名稱 = 模組路徑:入口函數)。
-    *   **主要程式碼檔案 (`AIChatView.py`):** 存放外掛核心邏輯和 UI。
+## 接著嘗試不同方法後確認步驟
+穩定的方法步驟如下
+1. 給提示的同時 也要給thonny的相關源碼
+2. 先確認AI能復頌需求
+3. 確定ui能出現
+4. 當ui確定都出現了 可以請它重現提示詞 然後另開討論串
+5. ui確立之後 一些名詞定義也都確立了 這樣溝通才會順暢 ai在重建提示詞時會把名詞帶進去
+6. 這時候會剩下小問題 善用logger 讓程式的訊息出現在thonny的log檔案裡 ai有時候會僅用print語句 這些不會出現在log
+7. 這個thonny外掛有個奇特的地方 因為shell(互動環境)中的右鍵選單並沒有放出API 因此必須使用"猴子補丁"
 
-**第二部分：入口點 - 讓 Thonny 認識你的外掛 (`load_plugin`)**
+## 關於thonny相關的源碼
+是經過反覆交談之後 得知AI必須要參照的原碼項目有哪些 一個一個找出來 在交談之中上傳給AI  
+後來的全新對話 就一次性把完整提示詞與相關源碼都上傳
+```
+config_ui.py.txt
+editors.py.txt
+shell.py.txt
+ui_utils.py.txt
+workbench.py.txt
+Plugins.md.txt
+```
 
-1.  **`load_plugin()` 函數:**
-    *   **職責:** Thonny 啟動時會呼叫這個函數來載入外掛。這是外掛與 Thonny 互動的起點。
-    *   **範例解析 (`AIChatView.py` 末尾的 `load_plugin`)**:
-        *   **獲取 Workbench:** `workbench = get_workbench()` - 介紹 Workbench 是 Thonny 的核心物件，提供存取 IDE 各部分功能的 API。
-        *   **檢查依賴:** `try...except ImportError` - 檢查 `requests` 是否存在，提供友善提示。
-        *   **註冊視圖 (`add_view`)**:
-            *   `workbench.add_view(AIChatView, PLUGIN_TITLE, "w", view_id=VIEW_ID)`
-            *   參數說明：要顯示的類別 (`AIChatView`)、視圖標題 (`PLUGIN_TITLE`)、初始位置 (`"w"` 代表 West/左側，其他選項如 `"s"` South/底部, `"e"` East/右側)、唯一 ID (`VIEW_ID`)。
-        *   **註冊命令 (`add_command`)**:
-            *   `workbench.add_command(...)`
-            *   用途：在 Thonny 的選單或上下文選單中添加項目。
-            *   **範例1 (主選單)**:
-                *   `command_id="ai_plugin_settings"`: 命令的唯一標識。
-                *   `menu_name="ai_plugin_menu"`: **關鍵！** 指定命令要放在哪個選單下。如果 `ai_plugin_menu` 不存在，Thonny 會自動建立一個名為 "AI" (通常基於第一個加入的命令標籤推斷) 的頂層選單。
-                *   `command_label="Settings..."`: 顯示在選單中的文字。
-                *   `handler=open_settings_dialog`: 點擊選單項時要執行的函數。
-                *   `group`: 控制在選單中的排序。
-            *   **範例2 (上下文選單)**:
-                *   `menu_name="edit"` (編輯器) / `thonny.shell.ShellMenu` (Shell - 透過 Monkey Patching)。
-                *   `command_label="🤖Explain Selection (AI Chat)"`。
-                *   `handler=lambda: _trigger_explain("editor")` (使用 lambda 傳遞參數)。
-        *   **執行其他初始化:** 範例中的 Monkey Patching。
-        *   **日誌記錄 (`logging`)**: 強調在 `load_plugin` 和其他地方使用日誌的重要性。
+## 關於thonnycontrib資料夾動作原理
+如果要把外掛用資料夾包起來
+那麼就要在`__init__.py`中註記一行就好
+```
+from .檔名(無附檔名) import load_plugin
+```
+這樣thonny才會載入這個外掛
+資料夾結構如下
+```
+│   └── thonnycontrib/
+│       └── ai_helper/           <-- 您的外掛包目錄
+│           ├── __init__.py      <-- 內容: from .ai_helper import load_plugin
+│           └── ai_helper.py     <-- 您的主外掛程式碼
+```
 
-**第三部分：建構介面 - 使用 Tkinter 打造視圖 (`AIChatView` Class)**
+## 如何在pypl發布
+因為thonny外掛也是一套python程式庫 也是透過pypl進行發布  
+因此我們也可以把這個外掛放在網路上發布  
+AI會給指示 有錯誤不要怕 再把問題丟回去AI問就好  
+:warning:注意:  
+本地測試無法用pip方式安裝 要在thonny的外掛管理頁面中選擇tar檔安裝  
+詳情見AI對話紀錄  
+https://drive.google.com/file/d/1-TP0tzmnqChTtPpuVB6t-uhbt6bf5iRN/view?usp=sharing, https://aistudio.google.com/app/prompts?state=%7B%22ids%22:%5B%221G3_XjfvqBf4VhHN54aCPpHfK8vup-WUk%22%5D,%22action%22:%22open%22,%22userId%22:%22104110992064680989478%22,%22resourceKeys%22:%7B%7D%7D&usp=sharing, https://drive.google.com/file/d/1T4UI4pO4zG5NUQAsuKks0gPFvL-wV_N5/view?usp=sharing, https://drive.google.com/file/d/1agF5bvEd4bheFXRDNLuRIyJZz6t0Gwzc/view?usp=sharing, https://drive.google.com/file/d/1lcNEcVlScyfrL_cPW2NFOZAuvwhEgApa/view?usp=sharing, https://drive.google.com/file/d/1pt5f6N5nn5oJ1VBQbS8yz8vMxTw-eqpM/view?usp=sharing, https://drive.google.com/file/d/1x1tAaWfVa7_5WfQN85mGjU2vmWL05lH7/view?usp=sharing
 
-1.  **Tkinter 基礎複習 (可選):** 簡要介紹 Tkinter 的核心概念 (Widgets, Geometry Managers, Events)。
-2.  **建立主視圖類 (`AIChatView`)**:
-    *   **繼承:** `class AIChatView(ttk.Frame):` - 通常繼承自 `ttk.Frame` 或 `tk.Frame`。
-    *   **`__init__(self, master)`**:
-        *   呼叫父類建構子 `super().__init__(master)`。
-        *   初始化內部變數 (`workbench`, `api_url = tk.StringVar()`, `chat_history = []`, `stream_queue = queue.Queue()`)。**強調 `tk.StringVar` 的用途：** 將變數與 Tkinter 控制項 (如 Entry, Label, Combobox) 綁定。
-        *   載入設定 (`_load_settings`)。
-        *   建構 UI (`_build_ui`)。
-        *   設定文字樣式 (`_configure_tags`)。
-        *   啟動背景任務/檢查 (`after(500, _fetch_models_async)`, `_check_stream_queue`)。
-    *   **`_build_ui(self)`**:
-        *   **佈局管理:** 使用 `grid` (或 `pack`) 來排列元件。`columnconfigure`, `rowconfigure` 控制縮放。
-        *   **常用元件:**
-            *   `ttk.Frame`: 容器。
-            *   `scrolledtext.ScrolledText`: 帶滾動條的文字區域 (用於聊天顯示)。
-            *   `tk.Text`: 基本文字輸入框 (用於使用者輸入)。
-            *   `ttk.Button`: 按鈕 (Send, Clear)。
-            *   `ttk.Label`: 標籤。
-            *   **(移至 SettingsDialog)** `ttk.Entry`: 輸入框 (API URL, Key)。
-            *   **(移至 SettingsDialog)** `ttk.Combobox`: 下拉選單 (Model)。
-        *   **元件屬性:** `state`, `textvariable`, `command`, `wrap`, `relief`, `bd`, `padx`, `pady`, `sticky`。
-    *   **`_configure_tags(self)`**:
-        *   **Text Widget Tags:** Thonny 的 `ScrolledText` 和 `Text` 強大的格式化功能。
-        *   `tag_configure`: 定義標籤名稱和樣式 (字體、顏色、背景、邊框、縮排)。
-        *   範例：`user_role`, `assistant_role`, `code_block`, `bold`, `italic`。
-        *   `tag_add`, `tag_remove`: 在文字區段上應用/移除標籤。
-    *   **`destroy(self)`**:
-        *   **清理工作:** 在視圖關閉時被呼叫。
-        *   **範例:** 保存設定 (`_save_settings`)、更新全域狀態 (`_ai_chat_view_visible = False`)。
+### 發布打包的資料夾檔案結構
+```
+your-plugin-repository/
+├── src/
+│   └── thonnycontrib/
+│       └── ai_helper/           <-- 您的外掛包目錄
+│           ├── __init__.py      <-- 內容: from .ai_helper import load_plugin
+│           └── ai_helper.py     <-- 您的主外掛程式碼
+├── pyproject.toml               <-- 打包設定檔 (重要!)
+├── README.md                    <-- 專案說明
+└── LICENSE                      <-- 授權文件 (例如 MIT)
+```
+## 第二次AI對話的大綱如下：
+好的，這就為您整理一下我們這次開發 Thonny AI 助手外掛的討論大綱：
 
-**第四部分：處理設定 - 保存與載入 (`SettingsDialog` 與 Workbench Options)**
+**專案：Thonny AI 助手外掛 (`ai_assistant.py`)**
 
-1.  **Thonny 的設定機制:**
-    *   `workbench.get_option(key, default_value)`: 讀取設定。
-    *   `workbench.set_option(key, value)`: 儲存設定。
-    *   **命名空間:** 建議使用前綴 (如 `CONFIG_PREFIX = "plugin.ai_chat."`) 避免衝突。
-2.  **`_load_settings(self)` / `_save_settings(self)`**:
-    *   在 `AIChatView` 中實作讀取/儲存設定的邏輯。
-    *   將設定值與 `tk.StringVar` 綁定。
-3.  **建立獨立的設定視窗 (`SettingsDialog`)**:
-    *   **繼承:** `class SettingsDialog(tk.Toplevel):` - `Toplevel` 用於建立獨立視窗。
-    *   **模態 (Modal):** `grab_set()` - 讓設定視窗保持在最前，阻止與主視窗互動，直到關閉。
-    *   **UI 建構 (`_build_settings_ui`)**: 將設定相關的元件 (URL, Key, Model) 放在這裡。
-    *   **與主視圖互動:**
-        *   在 `__init__` 中接收主視圖實例 (`ai_view_instance`)。
-        *   **共享 `tk.StringVar`:** 設定視窗中的 `Entry` 和 `Combobox` 直接使用主視圖的 `tk.StringVar` (`self.ai_view.api_url`, `self.ai_view.selected_model`)，實現雙向綁定。
-        *   **呼叫主視圖方法:** "Refresh Models" 按鈕呼叫 `self.ai_view._fetch_models_async()`，"Save & Close" 按鈕呼叫 `self.ai_view._save_settings()`。
-    *   **關閉視窗 (`_on_save`, `_on_cancel`, `protocol("WM_DELETE_WINDOW", ...)`):** 處理不同的關閉方式，確保設定被正確儲存或還原。
+**I. 專案目標與初始需求定義**
 
-**第五部分：核心邏輯 - 事件處理與非同步任務**
+*   **核心目標：** 開發一個整合在 Thonny IDE 中的 AI 程式設計助手。
+*   **主要元件：**
+    *   **`AIAssistantView` (AI 助手視圖):**
+        *   可停靠視圖 (初始位置 'w')。
+        *   包含：對話顯示區 (`ScrolledText`, 唯讀)、使用者輸入框 (`ttk.Entry`)、傳送按鈕 (`ttk.Button`)、清除按鈕 (`ttk.Button`)。
+        *   **Markdown 渲染：** 對話區需解析和顯示 Markdown (標題、粗體、斜體、清單、行內程式碼)。
+        *   **程式碼區塊處理：** 包含「複製」和「插入至編輯器」按鈕。
+        *   **流式 API 接收，非流式 UI 更新：** 後端接收流式回應，但 UI 在接收完整回應後統一渲染。
+        *   **歷史記錄：** 載入/儲存對話歷史到 JSON 檔案。
+        *   基礎右鍵選單 (`ui_utils.TextMenu`)。
+    *   **後端 API 整合：**
+        *   使用 OpenAI 相容介面 (`/v1/chat/completions` - stream=True, `/v1/models`)。
+        *   背景執行緒處理 API 請求。
+        *   主執行緒安全更新 UI (透過 `queue` 和 `after`)。
+    *   **`AIAssistantConfigPage` (設定頁面):**
+        *   新增 "AI Assistant" 分頁到 Thonny 選項。
+        *   **強制要求：** 必須**手動**使用 `tkinter.ttk` 元件建立 UI (非 Thonny 輔助函式)。
+        *   包含：API URL (Entry), API Key (Entry, `show="*"`), 模型選擇 (`ttk.Combobox`, readonly)。
+        *   「獲取模型」按鈕 (非同步獲取並更新 Combobox)。
+        *   使用 Tooltip。
+        *   透過 Thonny 選項 API (`get/set_option`, `get_variable`) 處理設定。
+        *   實現 `apply(self, changed_options: list)` 和 `cancel(self)` 方法。
+    *   **編輯器與 Shell 整合：**
+        *   編輯器右鍵選單新增「用 AI 助手解釋」 (選取文字時啟用)。
+        *   Shell 右鍵選單新增「用 AI 助手解釋」 (選取文字時啟用)。
+    *   **外掛結構：**
+        *   單一 `ai_assistant.py` 於 `thonnycontrib`。
+        *   `load_plugin()` 入口點。
+        *   處理依賴 (`requests`, `markdown-it-py`)。
+        *   基礎日誌。
 
-1.  **事件處理:**
-    *   **按鈕點擊:** `command=self._on_send_message`。
-    *   **鍵盤綁定:** `user_input.bind("<Control-Return>", self._on_send_message)`。注意不同作業系統的差異 (`Command-Return` for macOS)。 `return "break"` 的作用 (阻止預設行為，如換行)。
-    *   **上下文選單:** `chat_display.bind("<Button-3>", self._show_context_menu)` (Windows/Linux) 或 `<Button-2>`/`<Control-Button-1>` (macOS)。
-2.  **與 AI API 互動:**
-    *   **問題：** 直接在事件處理函數中呼叫 `requests.post` 會阻塞 UI，導致 Thonny 卡死。
-    *   **解決方案：背景執行緒 (`threading`)**:
-        *   `_fetch_models_async`, `_on_send_message` 啟動執行緒。
-        *   `threading.Thread(target=..., args=..., daemon=True)`。`daemon=True` 確保主程式退出時背景執行緒也會退出。
-        *   將網路請求 (`requests.get`, `requests.post`) 放在背景執行緒的目標函數中 (`_fetch_models_worker`, `_stream_chat_worker`)。
-3.  **跨執行緒 UI 更新 (關鍵且易錯點):**
-    *   **問題：** Tkinter 的 UI 元件只能在創建它們的主執行緒中安全地更新。直接在背景執行緒中操作 UI 會導致不可預測的錯誤或崩潰。
-    *   **解決方案：佇列 (`queue`) 和輪詢 (`after`)**:
-        *   **`queue.Queue`:** 建立一個執行緒安全的佇列 (`self.stream_queue`)。
-        *   **背景執行緒:** 將結果或狀態更新 (模型列表、聊天區塊、錯誤訊息) `put` 到佇列中 (例如 `self.stream_queue.put({"type": "stream_chunk", "chunk": content_chunk})`)。
-        *   **主執行緒 (UI 執行緒):**
-            *   使用 `self.after(delay_ms, self._check_stream_queue)` 定期 (例如每 100ms) 呼叫一個檢查函數 (`_check_stream_queue`)。
-            *   **`_check_stream_queue`:**
-                *   使用 `self.stream_queue.get_nowait()` 非阻塞地嘗試從佇列中獲取訊息。
-                *   根據訊息類型 (`message.get("type")`) 呼叫相應的 UI 更新函數 (`_update_models_dropdown`, `_append_stream_chunk`, `_add_error_message`, `_finalize_assistant_message`)。**這些更新函數運行在主執行緒中，因此是安全的。**
-                *   處理 `queue.Empty` 異常。
-                *   在 `finally` 區塊中再次呼叫 `self.after` 以繼續輪詢。
-4.  **串流處理 (`_stream_chat_worker`, `_append_stream_chunk`)**:
-    *   `requests.post(..., stream=True)`。
-    *   `response.iter_lines()` 或 `response.iter_content()`。
-    *   解析 SSE (Server-Sent Events) 格式 (以 `data: ` 開頭的行)。
-    *   處理 `[DONE]` 標記。
-    *   將每個 `content_chunk` 放入佇列。
-    *   `_append_stream_chunk` 負責將小塊內容添加到 `ScrolledText` 中。
-    *   `_finalize_assistant_message` 在串流結束後進行最終處理 (如重新應用 Markdown)。
+**II. 理解確認與初步程式碼生成**
 
-**第六部分：與 Thonny 其他部分互動 (編輯器/Shell)**
+*   我方確認理解所有詳細需求。
+*   基於上述需求生成了第一版的 `ai_assistant.py` 完整程式碼。
 
-1.  **觸發來源 (上下文選單):** `_trigger_explain(source_hint)` 函數。
-2.  **獲取目標元件:**
-    *   `workbench.get_editor_notebook().get_current_editor().get_text_widget()`: 獲取當前編輯器的文字元件。
-    *   `get_shell().text`: 獲取 Shell 的文字元件。
-    *   `workbench.focus_get()`: 獲取當前焦點所在的元件 (備用)。
-3.  **獲取選取文字:** `widget.get(tk.SEL_FIRST, tk.SEL_LAST)`。處理 `tk.TclError` (無選取)。
-4.  **呼叫 AI 視圖的方法:**
-    *   `workbench.show_view(VIEW_ID)`: 確保視圖可見。
-    *   `ai_view = workbench.get_view(VIEW_ID)`: 獲取視圖物件實例。
-    *   `ai_view.explain_this(selected_text, source_type)`: 呼叫視圖中定義的方法，傳遞所需資料。
+**III. 偵錯與問題修正階段**
 
-**第七部分：進階技巧 (範例)**
+1.  **錯誤 1：`AttributeError: '_tkinter.tkapp' object has no attribute '_menus'`**
+    *   **原因：** 在 `load_plugin` 中過早呼叫 `wb.get_menu("edit")`，此時 Workbench 的選單系統 (`_menus`) 尚未初始化。
+    *   **解決：** 從 `load_plugin` 中移除 `wb.get_menu("edit")` 的呼叫，依賴 `wb.add_command` 在後續階段處理選單項目加入。
+2.  **錯誤 2：`TypeError: AIAssistantConfigPage.apply() missing 1 required positional argument: 'changed_options'`**
+    *   **原因：** `AIAssistantConfigPage` 中的 `apply` 方法定義缺少了 Thonny 設定框架預期傳遞的 `changed_options` 參數。
+    *   **解決：** 修改 `apply` 方法定義，加入 `changed_options: list` 參數。
+3.  **錯誤 3：`_queue.Empty` in `_call_api_thread`**
+    *   **原因：** 背景 API 執行緒 (`_call_api_thread`) 錯誤地嘗試從用於 *傳回結果* 的 `_message_queue` 中 *讀取* 取消訊號。
+    *   **解決：** 引入一個共享的布林標誌 `self._cancel_requested`，背景執行緒檢查此標誌來判斷是否取消，而不是讀取佇列。
+4.  **問題 4：Shell 右鍵選單項目錯誤顯示在編輯器選單中**
+    *   **原因：** 為 Shell 解釋功能添加的全局命令 (`wb.add_command` 指定 `menu_name="edit"`) 被錯誤地加入到了主 "Edit" 選單，影響了編輯器的右鍵選單。
+    *   **解決：**
+        *   移除為 Shell 解釋功能添加的全局 `wb.add_command`。
+        *   採用**猴子補丁 (Monkey Patching)** 方式，修改 `thonny.shell.ShellMenu.add_extra_items` 方法，直接在 Shell 的右鍵選單建立過程中注入「用 AI 助手解釋」選項。
 
-1.  **Markdown 渲染 (`_apply_markdown_tags`)**:
-    *   使用正規表達式 (`re.search`) 查找 Markdown 模式 (粗體、斜體、程式碼塊)。
-    *   操作 Text 元件的標籤 (`tag_add`, `delete`, `insert`) 來實現視覺效果。注意更新索引。
-2.  **Monkey Patching (Shell 選單)**:
-    *   **動機:** Thonny 可能沒有提供直接的方式來修改 Shell 的上下文選單。
-    *   **原理:** 在執行時替換掉 Thonny 原始的 `thonny.shell.ShellMenu` 類別。
-    *   **步驟:**
-        *   保存原始類別 `OriginalShellMenu = thonny.shell.ShellMenu`。
-        *   定義一個繼承自原始類別的 `CustomShellMenu`。
-        *   覆寫需要修改的方法 (如 `add_extra_items`)，呼叫 `super().add_extra_items()` 並添加自訂項目。
-        *   在 `load_plugin` 中進行替換 `thonny.shell.ShellMenu = CustomShellMenu`。
-        *   **清理:** 使用 `workbench.bind("WorkbenchClose", restore_original_shell_menu, True)` 確保在 Thonny 關閉時恢復原始類別，避免影響其他外掛或 Thonny 本身。
-    *   **警告:** Monkey Patching 是個強大但有風險的技術，可能因 Thonny 版本更新而失效，應謹慎使用。
-3.  **上下文選單 (`_show_context_menu`, `_copy_...`)**:
-    *   動態啟用/禁用選單項 (`context_menu.entryconfig(..., state=...)`) 根據當前狀態 (是否有選取、是否在程式碼區塊內)。
-    *   獲取點擊位置的標籤 (`tag_names`)。
-    *   實現複製功能 (`clipboard_clear`, `clipboard_append`)。
+**IV. 功能增強：System Prompt 加入本地語言要求**
 
-**第八部分：打包與發布**
+1.  **目標：** 讓 AI 回應時使用使用者本地的語言。
+2.  **嘗試 1：使用 `thonny.languages.BASE_LANGUAGE_CODE`**
+    *   **問題：** 發現此變數不會在使用者更改 Thonny 介面語言後動態更新（需要重啟）。
+3.  **嘗試 2：使用 `get_workbench().get_option("general.language")`**
+    *   **問題：** 在背景執行緒中呼叫 `get_workbench()` 返回 `None`，導致 `AttributeError`，可能是因為執行時機或執行緒上下文問題。
+4.  **嘗試 3 (您的建議)：使用作業系統語系**
+    *   使用 `locale.getdefaultlocale()`。
+    *   **問題：** 收到 `DeprecationWarning`。
+5.  **最終方案：**
+    *   使用 Python 推薦的 `locale.setlocale(locale.LC_CTYPE, '')` 和 `locale.getlocale(locale.LC_CTYPE)` 來獲取作業系統預設的語言代碼。
+    *   直接將獲取的語言代碼（例如 `zh_TW`, `en_US`）加入到發送給 AI 的 System Prompt 中。
 
-1.  **完善 `pyproject.toml`**: 確保所有元數據正確。
-2.  **建構套件:**
-    *   安裝 `build`: `pip install build`。
-    *   執行 `python -m build`。這會在 `dist/` 目錄下生成 `sdist` (原始碼發行版) 和 `wheel` (建構發行版)。
-3.  **測試安裝:** `pip install dist/your_plugin_wheel_file.whl`。
-4.  **(可選) 發布到 PyPI:**
-    *   註冊 PyPI 帳號。
-    *   安裝 `twine`: `pip install twine`。
-    *   上傳: `twine upload dist/*`。
+**V. 總結**
 
-**結論與展望**
+*   經過多次迭代和偵錯，主要功能已完成。
+*   涵蓋了 UI 建立 (包括手動 ttk)、非同步 API 呼叫、Markdown 渲染、歷史記錄、編輯器/Shell 整合（含猴子補丁）、設定管理以及針對語言提示的細化處理。
+*   最終整理此討論大綱。
 
-*   回顧學習到的關鍵概念：`load_plugin`, Workbench API, Tkinter UI, `add_view`, `add_command`, 設定管理, 背景執行緒, 佇列與 `after`, Monkey Patching。
-*   鼓勵讀者：動手修改範例、嘗試開發自己的外掛。
-*   提供資源：Thonny 官方文件、原始碼、開發者社群 (如果有的話)。
-
----
+這個大綱應該涵蓋了我們從需求定義到最終實現的主要步驟和遇到的挑戰。
