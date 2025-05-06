@@ -65,7 +65,7 @@ AI會給指示 有錯誤不要怕 再把問題丟回去AI問就好
 :warning:注意:  
 本地測試無法用pip方式安裝 要在thonny的外掛管理頁面中選擇tar檔安裝  
 詳情見AI對話紀錄  
-https://drive.google.com/file/d/1-TP0tzmnqChTtPpuVB6t-uhbt6bf5iRN/view?usp=sharing, https://aistudio.google.com/app/prompts?state=%7B%22ids%22:%5B%221G3_XjfvqBf4VhHN54aCPpHfK8vup-WUk%22%5D,%22action%22:%22open%22,%22userId%22:%22104110992064680989478%22,%22resourceKeys%22:%7B%7D%7D&usp=sharing, https://drive.google.com/file/d/1T4UI4pO4zG5NUQAsuKks0gPFvL-wV_N5/view?usp=sharing, https://drive.google.com/file/d/1agF5bvEd4bheFXRDNLuRIyJZz6t0Gwzc/view?usp=sharing, https://drive.google.com/file/d/1lcNEcVlScyfrL_cPW2NFOZAuvwhEgApa/view?usp=sharing, https://drive.google.com/file/d/1pt5f6N5nn5oJ1VBQbS8yz8vMxTw-eqpM/view?usp=sharing, https://drive.google.com/file/d/1x1tAaWfVa7_5WfQN85mGjU2vmWL05lH7/view?usp=sharing
+https://aistudio.google.com/app/prompts?state=%7B%22ids%22:%5B%221G3_XjfvqBf4VhHN54aCPpHfK8vup-WUk%22%5D,%22action%22:%22open%22,%22userId%22:%22104110992064680989478%22,%22resourceKeys%22:%7B%7D%7D&usp=sharing, 
 
 ### 發布打包的資料夾檔案結構
 ```
